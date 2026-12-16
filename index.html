@@ -63,6 +63,7 @@
   .btn-topo[aria-pressed="true"] { background: #fff; color: #1d3270; border-color: #fff; }
   .btn-topo svg { width: 1.05rem; height: 1.05rem; }
   .btn-topo.pedindo { border-color: var(--seguranca); color: var(--seguranca); }
+  html.tv .esconde-tv { display: none; }
 
   .ponto { width: .6rem; height: .6rem; border-radius: 50%; background: var(--apagado); flex: none; display: inline-block; }
   .ponto.on { background: var(--ok); } .ponto.aviso { background: var(--aviso); } .ponto.erro { background: var(--alarme); }
@@ -339,6 +340,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="1.5"/><path d="M8 21h8"/></svg>
           <span>Modo TV</span>
         </button>
+        <a id="btn-func" class="btn-topo esconde-tv" href="funcionarios.html" style="text-decoration:none">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="2.6"/><path d="M8.5 16.5c.8-1.6 2-2.4 3.5-2.4s2.7.8 3.5 2.4"/></svg>
+          <span>Funcionários</span>
+        </a>
       </div>
     </div>
   </header>

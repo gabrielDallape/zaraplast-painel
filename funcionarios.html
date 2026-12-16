@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#23408e">
+<title>Zaraplast · Funcionários e crachás</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='9' width='22' height='20' rx='3' fill='%2323408e'/%3E%3Cpath d='M10 9V4h4v5M18 9V4h4v5' stroke='%23f2b705' stroke-width='2.5' fill='none'/%3E%3C/svg%3E">
+<style>
+  /* Mesma identidade do painel: concreto, fita azul, faixa amarela. */
+  :root {
+    --concreto: #eceeea; --papel: #ffffff; --tinta: #1f2523; --sutil: #5b6460; --apagado: #a3aaa6;
+    --linha: #d6dad5; --fita: #23408e; --fita-claro: #e3e9f6; --seguranca: #f2b705; --ok: #2c8a56;
+    --ok-claro: #e2f2e8; --aviso: #a86400; --aviso-claro: #fbf0dc; --alarme: #c4221a;
+    --display: "Bahnschrift", "DIN Alternate", "DIN Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
+    --texto: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
+    --mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+    --raio: 10px; font-size: 15px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--concreto); color: var(--tinta); font: 1rem/1.4 var(--texto); }
+  h1, h2 { font-family: var(--display); font-weight: 600; margin: 0; }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--seguranca); outline-offset: 2px; border-radius: 4px; }
+  .sutil { color: var(--sutil); }
+
+  .topo { background-color: var(--fita); color: #fff; border-bottom: 6px solid var(--seguranca);
+    background-image: repeating-linear-gradient(0deg, rgba(255,255,255,.06) 0 3px, transparent 3px 6px),
+                      repeating-linear-gradient(90deg, rgba(0,0,0,.07) 0 3px, transparent 3px 6px); }
+  .topo-in { max-width: 1100px; margin: 0 auto; padding: .8rem 1rem; display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; }
+  .marca { display: flex; align-items: center; gap: .7rem; margin-right: auto; }
+  .marca svg { width: 2.2rem; height: 2.2rem; }
+  .marca h1 { font-size: 1.45rem; line-height: 1.1; }
+  .marca h1 span { display: block; font: 400 .85rem/1.3 var(--texto); opacity: .85; }
+  .btn-topo { display: inline-flex; align-items: center; padding: .45rem .8rem; border-radius: 99px; border: 1.5px solid rgba(255,255,255,.55);
+              background: transparent; color: #fff; cursor: pointer; font-size: .87rem; font-weight: 600; text-decoration: none; min-height: 2.25rem; }
+  .btn-topo:hover { background: rgba(255,255,255,.12); }
+
+  main { max-width: 1100px; margin: 0 auto; padding: 1rem; display: grid; gap: 1rem; }
+  .bloco { background: var(--papel); border: 1px solid var(--linha); border-radius: var(--raio); padding: 1rem 1.1rem; }
+
+  .numeros { display: grid; grid-template-columns: repeat(4, 1fr); gap: .8rem; }
+  .numero { background: var(--papel); border: 1px solid var(--linha); border-radius: var(--raio); padding: .7rem .9rem; }
+  .numero b { display: block; font: 600 2rem/1.1 var(--display); font-variant-numeric: tabular-nums; }
+  .numero span { color: var(--sutil); font-size: .9rem; }
+  .numero.livre b { color: var(--aviso); } .numero.vinc b { color: var(--ok); }
+
+  .busca { display: grid; grid-template-columns: 1fr auto; gap: .6rem; align-items: end; }
+  .busca label { display: block; font-weight: 600; margin-bottom: .3rem; }
+  .busca input { width: 100%; padding: .7rem .8rem; border: 2px solid var(--linha); border-radius: 8px; background: #fff; font-size: 1.05rem; }
+  .busca input:focus { border-color: var(--fita); outline: none; }
+  .filtros { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .filtro { padding: .45rem .8rem; border-radius: 99px; border: 1.5px solid var(--linha); background: #fff; cursor: pointer; font-size: .9rem; font-weight: 600; }
+  .filtro[aria-pressed="true"] { background: var(--fita); border-color: var(--fita); color: #fff; }
+  .dica { margin: .5rem 0 0; font-size: .88rem; color: var(--sutil); }
+
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font: 600 .8rem var(--texto); color: var(--sutil); text-transform: uppercase; letter-spacing: .04em;
+       padding: .4rem .5rem; border-bottom: 2px solid var(--linha); }
+  td { padding: .45rem .5rem; border-bottom: 1px solid var(--linha); vertical-align: middle; }
+  tr.foco td { background: #fff8dc; }
+  tr.inativo td { opacity: .55; }
+  .n { font: 600 1.05rem var(--display); color: var(--sutil); width: 3rem; }
+  .cod { font: 600 .98rem var(--mono); white-space: nowrap; }
+  .nome { display: flex; gap: .4rem; }
+  .nome input { flex: 1; min-width: 8rem; padding: .5rem .6rem; border: 1.5px solid var(--linha); border-radius: 7px; background: #fff; }
+  .nome input:focus { border-color: var(--fita); outline: none; }
+  .nome input.coringa::placeholder { color: var(--aviso); }
+  .btn { padding: .5rem .8rem; border-radius: 7px; border: 1.5px solid var(--fita); background: var(--fita); color: #fff; cursor: pointer; font-weight: 600; white-space: nowrap; }
+  .btn:disabled { background: #fff; color: var(--apagado); border-color: var(--linha); cursor: default; }
+  .btn.sec { background: #fff; color: var(--fita); }
+  .etq { display: inline-block; padding: .15rem .5rem; border-radius: 99px; font-size: .78rem; font-weight: 700; white-space: nowrap; }
+  .etq.livre { background: var(--aviso-claro); color: var(--aviso); }
+  .etq.vinc { background: var(--ok-claro); color: var(--ok); }
+  .etq.off { background: #eee; color: var(--sutil); }
+  .chave { display: inline-flex; align-items: center; gap: .4rem; cursor: pointer; font-size: .9rem; white-space: nowrap; }
+  .chave input { width: 1.1rem; height: 1.1rem; accent-color: var(--ok); }
+  .uso { font-size: .85rem; color: var(--sutil); white-space: nowrap; }
+  .msg-linha { font-size: .82rem; margin-top: .2rem; }
+  .msg-linha.ok { color: var(--ok); } .msg-linha.erro { color: var(--alarme); }
+
+  .entrar { max-width: 380px; margin: 12vh auto; display: grid; gap: .6rem; }
+  .entrar input { padding: .7rem .8rem; border: 2px solid var(--linha); border-radius: 8px; }
+  .erro-msg { color: var(--alarme); min-height: 1.2em; }
+  .toast { position: fixed; left: 50%; bottom: 1.2rem; transform: translateX(-50%); background: var(--tinta); color: #fff;
+           padding: .6rem 1rem; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
+
+  /* Importar lista */
+  details.imp > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: .6rem; }
+  details.imp > summary::-webkit-details-marker { display: none; }
+  details.imp > summary h2 { font-size: 1.25rem; }
+  details.imp > summary::before { content: "+"; display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%;
+                                  background: var(--fita); color: #fff; font-weight: 700; }
+  details.imp[open] > summary::before { content: "–"; }
+  .imp-corpo { display: grid; gap: .7rem; margin-top: .8rem; }
+  .imp-linha { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+  .arquivo { position: relative; overflow: hidden; display: inline-flex; align-items: center; }
+  .arquivo input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  textarea { width: 100%; padding: .6rem .7rem; border: 2px solid var(--linha); border-radius: 8px; font: .95rem/1.4 var(--mono); resize: vertical; }
+  textarea:focus { border-color: var(--fita); outline: none; }
+  select { font: inherit; padding: .35rem .5rem; border: 1.5px solid var(--linha); border-radius: 7px; background: #fff; }
+  .colunas { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; font-size: .92rem; }
+  .colunas label { display: inline-flex; align-items: center; gap: .35rem; }
+  .previa-tab { max-height: 420px; overflow: auto; border: 1px solid var(--linha); border-radius: 8px; }
+  .previa-tab table th { position: sticky; top: 0; background: #fff; }
+  .previa-tab td { font-size: .93rem; }
+  .st { font-size: .85rem; white-space: nowrap; }
+  .st.novo { color: var(--ok); } .st.atual { color: var(--fita); } .st.ign { color: var(--alarme); } .st.aviso { color: var(--aviso); }
+  .resumo-imp { font-weight: 600; }
+  .resultado { background: var(--ok-claro); border: 1px solid #b9dfc8; border-radius: 8px; padding: .7rem .9rem; display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+  .link { background: none; border: 0; padding: 0; color: var(--fita); text-decoration: underline; cursor: pointer; font-size: .9rem; }
+
+  /* Seleção para imprimir */
+  .n label { display: inline-flex; align-items: center; gap: .4rem; cursor: pointer; }
+  .n input { width: 1.1rem; height: 1.1rem; accent-color: var(--fita); }
+  .extra { font-size: .82rem; color: var(--sutil); margin-top: .2rem; }
+  .barra-sel { position: sticky; bottom: .8rem; z-index: 5; display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: space-between;
+               background: var(--tinta); color: #fff; border-radius: var(--raio); padding: .6rem .9rem; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
+  .barra-sel .btn { background: var(--seguranca); border-color: var(--seguranca); color: var(--tinta); }
+  .barra-sel .link { color: #fff; }
+  .topo-tab { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .5rem; }
+
+  /* Folhas de crachás: só aparecem na impressão */
+  #impressao { display: none; }
+  @media print {
+    @page { size: A4; margin: 0; }
+    body { background: #fff; }
+    body > *:not(#impressao) { display: none !important; }
+    #impressao { display: block; }
+    .folha { width: 210mm; height: 296mm; padding: 10.16mm; display: grid; grid-template-columns: repeat(3, 54mm);
+             grid-auto-rows: 85.6mm; align-content: start; break-after: page; overflow: hidden; }
+    .folha:last-child { break-after: auto; }
+    .folha img { width: 54mm; height: 85.6mm; display: block; }
+  }
+
+  @media (max-width: 760px) {
+    .numeros { grid-template-columns: repeat(2, 1fr); }
+    .busca { grid-template-columns: 1fr; }
+    thead { display: none; }
+    tr { display: grid; grid-template-columns: auto 1fr auto; gap: .3rem .6rem; padding: .6rem 0; border-bottom: 1px solid var(--linha); }
+    td { border: 0; padding: 0; }
+    td.c-nome { grid-column: 1 / -1; }
+    td.c-uso { grid-column: 1 / 3; }
+  }
+</style>
+</head>
+<body>
+<div id="tela-senha" class="bloco entrar" hidden>
+  <h1>Funcionários e crachás</h1>
+  <p class="sutil" style="margin:0">Área do administrador: cadastrar funcionários, vincular nomes e imprimir crachás.</p>
+  <label for="senha" class="sutil">Senha de administrador</label>
+  <input id="senha" type="password" autocomplete="off">
+  <button id="entrar" class="btn" type="button">Entrar</button>
+  <div id="erro-senha" class="erro-msg" role="alert"></div>
+</div>
+
+<div id="app" hidden>
+  <header class="topo">
+    <div class="topo-in">
+      <div class="marca">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="9" width="22" height="20" rx="3" fill="#fff"/><path d="M5 15h22M5 22h22" stroke="#23408e" stroke-width="1.2" stroke-dasharray="2 1.6"/><path d="M10 9V3.5h4V9M18 9V3.5h4V9" stroke="#f2b705" stroke-width="2.6" fill="none"/></svg>
+        <h1>Zaraplast<span>Funcionários e crachás</span></h1>
+      </div>
+      <a class="btn-topo" href="./">Painel da produção</a>
+      <button id="sair" class="btn-topo" type="button">Sair</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="numeros" aria-label="Resumo">
+      <div class="numero"><b id="n-total">—</b><span>crachás</span></div>
+      <div class="numero livre"><b id="n-livres">—</b><span>sem nome (coringa)</span></div>
+      <div class="numero vinc"><b id="n-vinc">—</b><span>com nome</span></div>
+      <div class="numero"><b id="n-off">—</b><span>desativados</span></div>
+    </section>
+
+    <section class="bloco">
+      <details class="imp" id="imp">
+        <summary><h2>Cadastrar funcionários a partir de uma lista</h2></summary>
+        <div class="imp-corpo">
+          <p class="dica" style="margin:0">Use a planilha do RH (Excel .xlsx ou .csv) com as colunas <b>nome</b>, <b>matrícula</b> e <b>setor</b>. Só o nome é obrigatório.
+            Cada pessoa nova ganha um crachá com QR próprio; quem já tem a mesma matrícula só tem o nome e o setor atualizados (pode importar a lista de novo sem duplicar).</p>
+          <div class="imp-linha">
+            <span class="btn sec arquivo">Escolher planilha<input id="imp-arquivo" type="file" accept=".xlsx,.xls,.csv,.txt"></span>
+            <span id="imp-nome-arq" class="sutil">nenhum arquivo escolhido</span>
+            <button id="imp-modelo" class="link" type="button">baixar planilha modelo</button>
+          </div>
+          <label for="imp-colar" class="sutil" style="font-size:.9rem">…ou cole aqui as linhas copiadas do Excel (uma pessoa por linha: nome; matrícula; setor)</label>
+          <textarea id="imp-colar" rows="4" spellcheck="false" placeholder="Maria da Silva;1234;Costura da alça&#10;João Souza;1235;Costura do fundo"></textarea>
+          <div class="imp-linha"><button id="imp-conferir" class="btn sec" type="button">Conferir lista</button></div>
+
+          <div id="imp-previa" hidden>
+            <div class="colunas" style="margin-bottom:.6rem">
+              <span class="sutil">Colunas:</span>
+              <label>Nome <select id="col-nome"></select></label>
+              <label>Matrícula <select id="col-mat"></select></label>
+              <label>Setor <select id="col-setor"></select></label>
+              <label><input id="imp-cab" type="checkbox"> primeira linha é cabeçalho</label>
+            </div>
+            <p id="imp-resumo" class="resumo-imp" style="margin:.2rem 0 .5rem"></p>
+            <div class="previa-tab">
+              <table>
+                <thead><tr><th></th><th>Nome</th><th>Matrícula</th><th>Setor</th><th>O que vai acontecer</th></tr></thead>
+                <tbody id="imp-linhas"></tbody>
+              </table>
+            </div>
+            <div class="imp-linha" style="margin-top:.7rem">
+              <button id="imp-enviar" class="btn" type="button">Cadastrar</button>
+              <button id="imp-cancelar" class="link" type="button">cancelar</button>
+            </div>
+          </div>
+          <div id="imp-resultado" class="resultado" hidden></div>
+        </div>
+      </details>
+    </section>
+
+    <section class="bloco">
+      <div class="busca">
+        <div>
+          <label for="busca">Passe o crachá no leitor ou digite o código / nome</label>
+          <input id="busca" type="search" autocomplete="off" placeholder="FUNC-4880, 7 ou Rosângela" autofocus>
+        </div>
+        <div class="filtros" role="group" aria-label="Mostrar">
+          <button class="filtro" data-f="todos" aria-pressed="true" type="button">Todos</button>
+          <button class="filtro" data-f="livres" aria-pressed="false" type="button">Sem nome</button>
+          <button class="filtro" data-f="vinc" aria-pressed="false" type="button">Com nome</button>
+          <button class="filtro" data-f="off" aria-pressed="false" type="button">Desativados</button>
+        </div>
+      </div>
+      <p class="dica">Para vincular: passe o crachá no leitor (ou digite o código), escreva o nome e aperte Enter. Para desvincular, apague o nome e salve: o crachá volta a ser “Funcionário N”.</p>
+    </section>
+
+    <section class="bloco">
+      <div class="topo-tab">
+        <label class="chave"><input id="sel-todos" type="checkbox"> marcar todos os mostrados</label>
+        <span class="sutil" style="font-size:.88rem">Marque os crachás que quer imprimir.</span>
+      </div>
+      <table>
+        <thead><tr><th>Nº</th><th>Crachá</th><th>Nome</th><th>Situação</th><th>Último uso</th></tr></thead>
+        <tbody id="linhas"></tbody>
+      </table>
+      <p id="vazio" class="sutil" hidden>Nenhum crachá encontrado.</p>
+    </section>
+
+    <div id="barra-sel" class="barra-sel" hidden>
+      <span id="sel-texto"></span>
+      <span class="imp-linha">
+        <button id="sel-limpar" class="link" type="button">desmarcar</button>
+        <button id="sel-imprimir" class="btn" type="button">Imprimir crachás</button>
+      </span>
+    </div>
+  </main>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+<div id="impressao" aria-hidden="true"></div>
+
+<script>
+(() => {
+  'use strict';
+  const BASE = 'https://bdkcvudqavhlxdvmjzgn.supabase.co/functions/v1/api';
+  const CHAVE = 'zaraplast-admin-senha';          // sessionStorage: some ao fechar a aba
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const lerSS = () => { try { return sessionStorage.getItem(CHAVE) || ''; } catch { return ''; } };
+  const gravarSS = (v) => { try { v ? sessionStorage.setItem(CHAVE, v) : sessionStorage.removeItem(CHAVE); } catch {} };
+  const sem = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+  let senha = lerSS(), lista = [], filtro = 'todos', foco = null;
+  const marcados = new Set();                     // crachás marcados para imprimir
+
+  function toast(t) {
+    const e = $('toast'); e.textContent = t; e.hidden = false;
+    clearTimeout(toast.t); toast.t = setTimeout(() => { e.hidden = true; }, 2600);
+  }
+  function mostrarSenha(msg) {
+    $('app').hidden = true; $('tela-senha').hidden = false;
+    $('erro-senha').textContent = msg || ''; $('senha').focus();
+  }
+
+  async function carregar() {
+    try {
+      const r = await fetch(`${BASE}/operadores`, { headers: { 'X-Admin-Senha': senha }, cache: 'no-store' });
+      if (r.status === 401) { gravarSS(''); senha = ''; mostrarSenha('Senha incorreta.'); return; }
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      lista = (await r.json()).operadores || [];
+      $('tela-senha').hidden = true; $('app').hidden = false;
+      desenhar();
+    } catch (e) {
+      if ($('app').hidden) mostrarSenha('Sem conexão com o servidor. Tente de novo.');
+      else toast('Sem conexão com o servidor.');
+    }
+  }
+
+  function situacao(o) {
+    if (!o.ativo) return ['off', 'Desativado'];
+    return o.coringa ? ['livre', 'Sem nome'] : ['vinc', 'Com nome'];
+  }
+
+  function passa(o, q) {
+    if (filtro === 'livres' && !(o.ativo && o.coringa)) return false;
+    if (filtro === 'vinc' && !(o.ativo && !o.coringa)) return false;
+    if (filtro === 'off' && o.ativo) return false;
+    if (!q) return true;
+    const qs = sem(q).trim();
+    const qn = qs.replace(/^func-?/, '');
+    return sem(o.cracha).includes(qs) || sem(o.cracha).replace('func-', '') === qn ||
+           (o.numero != null && String(o.numero) === qn) || sem(o.nome).includes(qs);
+  }
+
+  function desenhar() {
+    $('n-total').textContent = lista.length;
+    $('n-livres').textContent = lista.filter((o) => o.ativo && o.coringa).length;
+    $('n-vinc').textContent = lista.filter((o) => o.ativo && !o.coringa).length;
+    $('n-off').textContent = lista.filter((o) => !o.ativo).length;
+    const q = $('busca').value;
+    const tb = $('linhas'); tb.textContent = '';
+    const mostrados = lista.filter((o) => passa(o, q));
+    for (const o of mostrados) tb.append(linha(o));
+    $('vazio').hidden = mostrados.length > 0;
+    $('sel-todos').checked = mostrados.length > 0 && mostrados.every((o) => marcados.has(o.cracha));
+    atualizarBarra();
+  }
+
+  function atualizarBarra() {
+    for (const c of [...marcados]) if (!lista.some((o) => o.cracha === c)) marcados.delete(c);
+    $('barra-sel').hidden = marcados.size === 0;
+    $('sel-texto').textContent = `${marcados.size} ${marcados.size === 1 ? 'crachá marcado' : 'crachás marcados'}` +
+      ` · ${Math.ceil(marcados.size / 9)} ${marcados.size > 9 ? 'folhas' : 'folha'} A4`;
+  }
+
+  function linha(o) {
+    const tr = el('tr'); tr.dataset.cracha = o.cracha;
+    if (!o.ativo) tr.classList.add('inativo');
+    if (foco === o.cracha) tr.classList.add('foco');
+    const tdN = el('td', 'n'); const lb = el('label'); const marca = el('input'); marca.type = 'checkbox';
+    marca.checked = marcados.has(o.cracha); marca.setAttribute('aria-label', `Marcar ${o.cracha} para imprimir`);
+    marca.addEventListener('change', () => { marca.checked ? marcados.add(o.cracha) : marcados.delete(o.cracha); atualizarBarra(); });
+    lb.append(marca, document.createTextNode(o.numero != null ? o.numero : '—')); tdN.append(lb);
+    tr.append(tdN, el('td', 'cod', o.cracha));
+
+    const tdNome = el('td', 'c-nome'); const box = el('div', 'nome');
+    const inp = el('input'); inp.type = 'text'; inp.maxLength = 60; inp.autocomplete = 'off';
+    inp.setAttribute('aria-label', `Nome do crachá ${o.cracha}`);
+    inp.value = o.coringa ? '' : o.nome;
+    inp.placeholder = o.coringa ? `${o.nome} (sem nome)` : 'Nome';
+    if (o.coringa) inp.classList.add('coringa');
+    const bt = el('button', 'btn', 'Salvar'); bt.type = 'button'; bt.disabled = true;
+    const original = inp.value;
+    inp.addEventListener('input', () => { bt.disabled = inp.value.trim() === original.trim(); });
+    inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !bt.disabled) salvar(o, inp.value, null); });
+    bt.addEventListener('click', () => salvar(o, inp.value, null));
+    box.append(inp, bt); tdNome.append(box);
+    const extra = [o.matricula ? `matrícula ${o.matricula}` : '', o.setor || ''].filter(Boolean).join(' · ');
+    if (extra) tdNome.append(el('div', 'extra', extra));
+
+    const [cls, txt] = situacao(o);
+    const tdSit = el('td'); const wrap = el('div'); wrap.style.cssText = 'display:grid;gap:.3rem';
+    wrap.append(el('span', `etq ${cls}`, txt));
+    const ch = el('label', 'chave'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = o.ativo;
+    cb.addEventListener('change', () => salvar(o, null, cb.checked));
+    ch.append(cb, document.createTextNode('ativo')); wrap.append(ch); tdSit.append(wrap);
+
+    const tdUso = el('td', 'c-uso'); tdUso.append(el('span', 'uso', o.ultimo_uso ? new Date(o.ultimo_uso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'nunca usado'));
+    tr.append(tdNome, tdSit, tdUso);
+    return tr;
+  }
+
+  async function salvar(o, nome, ativo) {
+    const corpo = { cracha: o.cracha };
+    if (nome !== null) corpo.nome = nome.trim();
+    if (ativo !== null) corpo.ativo = ativo;
+    try {
+      const r = await fetch(`${BASE}/operador`, { method: 'POST', cache: 'no-store',
+        headers: { 'X-Admin-Senha': senha, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+      const d = await r.json().catch(() => ({}));
+      if (r.status === 401) { gravarSS(''); senha = ''; mostrarSenha('Senha incorreta.'); return; }
+      if (!r.ok) { toast(d.detail === 'nome obrigatorio' ? 'Este crachá precisa de um nome.' : `Não salvou: ${d.detail || r.status}`); desenhar(); return; }
+      Object.assign(o, { nome: d.nome, ativo: d.ativo, coringa: o.numero != null && d.nome === `Funcionário ${o.numero}` });
+      foco = o.cracha;
+      toast(ativo !== null ? `${o.cracha} ${d.ativo ? 'ativado' : 'desativado'}` :
+            o.coringa ? `${o.cracha} voltou a ser ${d.nome}` : `${o.cracha} agora é ${d.nome}`);
+      desenhar();
+      $('busca').select(); $('busca').focus();
+    } catch { toast('Sem conexão: não salvou.'); }
+  }
+
+  // ---------- bibliotecas carregadas só quando precisa ----------
+  const LIB_QR = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
+  const LIB_XLSX = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+  const carregados = {};
+  function carregarScript(url) {
+    if (!carregados[url]) {
+      carregados[url] = new Promise((ok, falha) => {
+        const s = document.createElement('script'); s.src = url; s.crossOrigin = 'anonymous';
+        s.onload = ok; s.onerror = () => { delete carregados[url]; falha(new Error('sem internet')); };
+        document.head.append(s);
+      });
+    }
+    return carregados[url];
+  }
+
+  // ---------- importar lista ----------
+  let imp = null;   // { linhas: [[...]], col: {nome, mat, setor}, cab: bool, itens: [...] }
+
+  const RX_NOME = /^(nome|nome completo|funcionario|colaborador|empregado|operador)/;
+  const RX_MAT = /(matricula|registro|^re$|^rm$|chapa|^cod|^id$|^n[ºo°]?$|numero)/;
+  const RX_SETOR = /(setor|funcao|cargo|departamento|depto|area|celula|turno)/;
+
+  function decodificar(buf) {
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+    catch { return new TextDecoder('windows-1252').decode(buf); }   // CSV salvo pelo Excel em português
+  }
+
+  function lerTexto(txt) {
+    txt = txt.replace(/^﻿/, '');
+    const primeira = txt.split(/\r?\n/).find((l) => l.trim()) || '';
+    const conta = (c) => primeira.split(c).length - 1;
+    const sep = conta('\t') ? '\t' : conta(';') >= conta(',') && conta(';') ? ';' : conta(',') ? ',' : ';';
+    const linhas = []; let campo = '', linha = [], aspas = false;
+    for (let i = 0; i < txt.length; i++) {
+      const ch = txt[i];
+      if (aspas) {
+        if (ch === '"' && txt[i + 1] === '"') { campo += '"'; i++; }
+        else if (ch === '"') aspas = false;
+        else campo += ch;
+      } else if (ch === '"' && campo === '') aspas = true;
+      else if (ch === sep) { linha.push(campo); campo = ''; }
+      else if (ch === '\n' || ch === '\r') {
+        if (ch === '\r' && txt[i + 1] === '\n') i++;
+        linha.push(campo); linhas.push(linha); linha = []; campo = '';
+      } else campo += ch;
+    }
+    linha.push(campo); linhas.push(linha);
+    return linhas;
+  }
+
+  function prepararLinhas(linhas) {
+    linhas = linhas.map((l) => l.map((c) => String(c ?? '').replace(/\s+/g, ' ').trim()))
+                   .filter((l) => l.some((c) => c));
+    if (!linhas.length) { toast('A lista está vazia.'); return; }
+    const ncol = Math.max(...linhas.map((l) => l.length));
+    const cab = linhas[0].map(sem);
+    const achar = (rx) => cab.findIndex((c) => rx.test(c));
+    let col = { nome: achar(RX_NOME), mat: achar(RX_MAT), setor: achar(RX_SETOR) };
+    const temCab = col.nome >= 0;
+    if (!temCab) {
+      // sem cabeçalho: a coluna com mais letras é o nome; uma coluna só de números é a matrícula
+      const letras = (i) => linhas.filter((l) => /[a-zà-ú]{3}/i.test(l[i] || '')).length;
+      const numeros = (i) => linhas.filter((l) => /^[\d.\-\/]+$/.test(l[i] || '')).length;
+      const idx = [...Array(ncol).keys()];
+      col.nome = idx.reduce((a, b) => (letras(b) > letras(a) ? b : a), 0);
+      const mats = idx.filter((i) => i !== col.nome && numeros(i) >= linhas.length * 0.6);
+      col.mat = mats.length ? mats[0] : -1;
+      const resto = idx.filter((i) => i !== col.nome && i !== col.mat && letras(i) > 0);
+      col.setor = resto.length ? resto[0] : -1;
+    }
+    imp = { linhas, ncol, col, cab: temCab };
+    montarSelects(); conferir();
+  }
+
+  function montarSelects() {
+    const nomes = imp.cab ? imp.linhas[0] : [];
+    for (const [id, chave] of [['col-nome', 'nome'], ['col-mat', 'mat'], ['col-setor', 'setor']]) {
+      const s = $(id); s.textContent = '';
+      if (chave !== 'nome') s.append(new Option('(não tem)', '-1'));
+      for (let i = 0; i < imp.ncol; i++) {
+        const exemplo = nomes[i] || imp.linhas[imp.cab ? 1 : 0]?.[i] || '';
+        s.append(new Option(`${String.fromCharCode(65 + (i % 26))}${exemplo ? ' – ' + exemplo.slice(0, 22) : ''}`, String(i)));
+      }
+      s.value = String(imp.col[chave]);
+    }
+    $('imp-cab').checked = imp.cab;
+  }
+
+  function conferir() {
+    const dados = imp.linhas.slice(imp.cab ? 1 : 0);
+    const porMat = new Map(lista.filter((o) => o.matricula).map((o) => [o.matricula, o]));
+    const porNome = new Map(lista.filter((o) => !o.coringa).map((o) => [sem(o.nome), o]));
+    const pega = (l, i) => (i >= 0 ? (l[i] || '').trim() : '');
+    const itens = dados.map((l) => ({ nome: pega(l, imp.col.nome), matricula: pega(l, imp.col.mat), setor: pega(l, imp.col.setor) }));
+    const ultimaMat = new Map(); itens.forEach((it, i) => { if (it.matricula) ultimaMat.set(it.matricula, i); });
+    itens.forEach((it, i) => {
+      it.marcavel = true;
+      if (!it.nome) { it.st = ['ign', 'ignorada: sem nome']; it.incluir = false; it.marcavel = false; }
+      else if (it.nome.length > 60) { it.st = ['ign', 'nome muito longo (máx. 60 letras)']; it.incluir = false; it.marcavel = false; }
+      else if (it.matricula.length > 30 || it.setor.length > 40) { it.st = ['ign', 'matrícula ou setor longo demais']; it.incluir = false; it.marcavel = false; }
+      else if (it.matricula && ultimaMat.get(it.matricula) !== i) { it.st = ['ign', 'matrícula repetida na lista (vale a última)']; it.incluir = false; it.marcavel = false; }
+      else if (it.matricula && porMat.has(it.matricula)) { it.st = ['atual', `já cadastrado: atualiza (${porMat.get(it.matricula).cracha})`]; it.incluir = true; }
+      else if (!it.matricula && porNome.has(sem(it.nome))) { it.st = ['aviso', `já existe com esse nome (${porNome.get(sem(it.nome)).cracha})`]; it.incluir = false; }
+      else { it.st = ['novo', it.matricula ? 'novo crachá' : 'novo crachá (sem matrícula)']; it.incluir = true; }
+    });
+    imp.itens = itens;
+    desenharPrevia();
+  }
+
+  function desenharPrevia() {
+    const tb = $('imp-linhas'); tb.textContent = '';
+    for (const it of imp.itens) {
+      const tr = el('tr'); const td0 = el('td');
+      if (it.marcavel) {
+        const cb = el('input'); cb.type = 'checkbox'; cb.checked = it.incluir;
+        cb.setAttribute('aria-label', `Incluir ${it.nome}`);
+        cb.addEventListener('change', () => { it.incluir = cb.checked; resumo(); });
+        td0.append(cb);
+      }
+      tr.append(td0, el('td', null, it.nome || '—'), el('td', 'cod', it.matricula || '—'), el('td', null, it.setor || '—'),
+                el('td', `st ${it.st[0]}`, it.st[1]));
+      if (!it.marcavel) tr.classList.add('inativo');
+      tb.append(tr);
+    }
+    $('imp-previa').hidden = false; $('imp-resultado').hidden = true;
+    resumo();
+  }
+
+  function resumo() {
+    const inc = imp.itens.filter((i) => i.incluir);
+    const novos = inc.filter((i) => i.st[0] !== 'atual').length, atual = inc.length - novos;
+    const fora = imp.itens.length - inc.length;
+    $('imp-resumo').textContent = `${imp.itens.length} linhas: ${novos} ${novos === 1 ? 'crachá novo' : 'crachás novos'}` +
+      (atual ? `, ${atual} ${atual === 1 ? 'atualização' : 'atualizações'}` : '') + (fora ? `, ${fora} fora` : '') + '.';
+    $('imp-enviar').disabled = inc.length === 0;
+    $('imp-enviar').textContent = inc.length ? `Cadastrar ${inc.length} ${inc.length === 1 ? 'pessoa' : 'pessoas'}` : 'Nada para cadastrar';
+  }
+
+  async function enviarLista() {
+    const inc = imp.itens.filter((i) => i.incluir).map(({ nome, matricula, setor }) => ({ nome, matricula, setor }));
+    if (!inc.length) return;
+    if (inc.length > 1000) { toast('Máximo de 1000 pessoas por vez.'); return; }
+    $('imp-enviar').disabled = true; $('imp-enviar').textContent = 'Cadastrando…';
+    try {
+      const r = await fetch(`${BASE}/operadores/importar`, { method: 'POST', cache: 'no-store',
+        headers: { 'X-Admin-Senha': senha, 'Content-Type': 'application/json' }, body: JSON.stringify({ lista: inc }) });
+      const d = await r.json().catch(() => ({}));
+      if (r.status === 401) { gravarSS(''); senha = ''; mostrarSenha('Senha incorreta.'); return; }
+      if (!r.ok) { toast(`Não cadastrou: ${d.detail || r.status}`); resumo(); return; }
+      const crachas = [...new Set((d.operadores || []).map((o) => o.cracha))];
+      await carregar();
+      marcados.clear(); crachas.forEach((c) => marcados.add(c));
+      filtro = 'todos'; $('busca').value = '';
+      document.querySelectorAll('.filtro').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.f === 'todos')));
+      desenhar();
+      imp = null; $('imp-previa').hidden = true; $('imp-colar').value = ''; $('imp-arquivo').value = '';
+      $('imp-nome-arq').textContent = 'nenhum arquivo escolhido';
+      const res = $('imp-resultado'); res.textContent = '';
+      res.append(el('span', null, `Pronto: ${d.novos} ${d.novos === 1 ? 'crachá novo' : 'crachás novos'}` +
+        (d.atualizados ? `, ${d.atualizados} ${d.atualizados === 1 ? 'atualizado' : 'atualizados'}` : '') +
+        (d.ignorados ? `, ${d.ignorados} ignorados` : '') + '. Eles já funcionam nos postos.'));
+      const bt = el('button', 'btn', `Imprimir os ${crachas.length} crachás`); bt.type = 'button';
+      bt.addEventListener('click', () => imprimir(lista.filter((o) => crachas.includes(o.cracha))));
+      res.append(bt); res.hidden = false;
+    } catch { toast('Sem conexão: não cadastrou.'); resumo(); }
+  }
+
+  $('imp-arquivo').addEventListener('change', async () => {
+    const f = $('imp-arquivo').files[0]; if (!f) return;
+    $('imp-nome-arq').textContent = f.name;
+    try {
+      const buf = await f.arrayBuffer();
+      if (/\.xlsx?$/i.test(f.name)) {
+        await carregarScript(LIB_XLSX);
+        const wb = window.XLSX.read(buf, { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        prepararLinhas(window.XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' }));
+      } else {
+        prepararLinhas(lerTexto(decodificar(buf)));
+      }
+    } catch (e) { toast(e.message === 'sem internet' ? 'Sem internet para abrir planilha do Excel. Salve como CSV ou cole as linhas.' : 'Não consegui ler o arquivo.'); }
+  });
+  $('imp-conferir').addEventListener('click', () => {
+    const t = $('imp-colar').value.trim();
+    if (!t) { toast('Cole as linhas ou escolha uma planilha.'); return; }
+    prepararLinhas(lerTexto(t));
+  });
+  for (const [id, chave] of [['col-nome', 'nome'], ['col-mat', 'mat'], ['col-setor', 'setor']]) {
+    $(id).addEventListener('change', () => { imp.col[chave] = Number($(id).value); conferir(); });
+  }
+  $('imp-cab').addEventListener('change', () => { imp.cab = $('imp-cab').checked; montarSelects(); conferir(); });
+  $('imp-enviar').addEventListener('click', enviarLista);
+  $('imp-cancelar').addEventListener('click', () => { imp = null; $('imp-previa').hidden = true; });
+  $('imp-modelo').addEventListener('click', () => {
+    const csv = '﻿nome;matricula;setor\r\nMaria da Silva;1234;Costura da alça\r\nJoão Souza;1235;Costura do fundo\r\n';
+    const a = el('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'funcionarios_modelo.csv'; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  });
+
+  // ---------- crachá (mesmo desenho de gerar_etiquetas.py: 54 x 85,6 mm, 300 dpi) ----------
+  const mm = (v) => Math.round((v / 25.4) * 300);
+  const COR = { azul: 'rgb(11,45,91)', azulClaro: 'rgb(30,90,160)', laranja: 'rgb(242,140,40)', cinza: 'rgb(90,98,110)' };
+  const F_DISPLAY = 'Bahnschrift, "DIN Alternate", "Arial Narrow", sans-serif';
+  const F_TEXTO = '"Segoe UI", Roboto, Arial, sans-serif';
+
+  function escrever(x, cx, y, txt, peso, tam, familia, cor, larguraMax) {
+    x.font = `${peso} ${tam}px ${familia}`;
+    while (larguraMax && x.measureText(txt).width > larguraMax && tam > 20) { tam -= 4; x.font = `${peso} ${tam}px ${familia}`; }
+    x.fillStyle = cor; x.textAlign = 'center'; x.textBaseline = 'top'; x.fillText(txt, cx, y);
+  }
+
+  function desenharCracha(o) {
+    const w = mm(54), h = mm(85.6), cx = w / 2, raio = mm(3);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d');
+    x.save(); x.beginPath(); x.roundRect(0, 0, w, h, raio); x.clip();
+    x.fillStyle = '#fff'; x.fillRect(0, 0, w, h);
+    const topo = mm(26);
+    const g = x.createLinearGradient(0, 0, 0, topo); g.addColorStop(0, COR.azul); g.addColorStop(1, COR.azulClaro);
+    x.fillStyle = g; x.fillRect(0, 0, w, topo);
+    x.fillStyle = COR.laranja; x.fillRect(0, topo, w, mm(1.2));
+    escrever(x, cx, mm(3.5), 'ZARAPLAST', 400, 84, F_DISPLAY, '#fff');
+
+    // círculo com as iniciais, sobre a faixa
+    const lado = mm(26), yf = mm(17), anel = mm(1.2), cy = yf + lado / 2;
+    x.fillStyle = '#fff'; x.beginPath(); x.arc(cx, cy, lado / 2 + anel, 0, 2 * Math.PI); x.fill();
+    x.fillStyle = 'rgb(215,222,232)'; x.beginPath(); x.arc(cx, cy, lado / 2, 0, 2 * Math.PI); x.fill();
+    const partes = o.nome.split(/\s+/).filter(Boolean);
+    const iniciais = partes.slice(0, 2).map((p) => p[0]).join('').toUpperCase();
+    x.font = `700 ${Math.floor(lado / 3)}px ${F_TEXTO}`; x.fillStyle = COR.azulClaro;
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(iniciais, cx, cy);
+
+    // nome, setor, matrícula
+    const y = yf + lado + mm(3);
+    const nomeCurto = partes.length > 2 ? `${partes[0]} ${partes[partes.length - 1]}` : o.nome;
+    escrever(x, cx, y, nomeCurto, 700, 62, F_TEXTO, COR.azul, w - mm(6));
+    escrever(x, cx, y + mm(6.5), (o.setor || 'Produção').toUpperCase(), 600, 30, F_TEXTO, COR.laranja, w - mm(6));
+    const ident = o.matricula ? `Matrícula ${o.matricula}` : `RM ${o.cracha.replace(/^FUNC-/, '')}`;
+    escrever(x, cx, y + mm(10.5), ident, 400, 36, F_TEXTO, COR.cinza, w - mm(6));
+
+    // QR (com 2 módulos de margem branca), módulos inteiros para sair nítido
+    const qr = window.qrcode(0, 'M'); qr.addData(o.cracha); qr.make();
+    const n = qr.getModuleCount(), borda = 2, ladoQr = mm(19);
+    const passo = Math.floor(ladoQr / (n + 2 * borda));
+    const real = passo * (n + 2 * borda);
+    const x0 = Math.round(cx - real / 2) + borda * passo, yq = h - ladoQr - mm(6);
+    const y0 = yq + Math.round((ladoQr - real) / 2) + borda * passo;
+    x.fillStyle = '#000';
+    for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (qr.isDark(r, k)) x.fillRect(x0 + k * passo, y0 + r * passo, passo, passo);
+    escrever(x, cx, yq + ladoQr + mm(0.4), o.cracha, 400, 24, F_TEXTO, COR.cinza);
+
+    x.fillStyle = COR.azul; x.fillRect(0, h - mm(2), w, mm(2));
+    x.restore();
+    x.strokeStyle = 'rgb(190,190,190)'; x.lineWidth = 2;
+    x.beginPath(); x.roundRect(1, 1, w - 2, h - 2, raio); x.stroke();
+    return c;
+  }
+
+  async function imprimir(ops) {
+    if (!ops.length) return;
+    try { await carregarScript(LIB_QR); } catch { toast('Sem internet para gerar os QR codes.'); return; }
+    const caixa = $('impressao'); caixa.textContent = '';
+    const blobs = await Promise.all(ops.map((o) => new Promise((ok) => desenharCracha(o).toBlob(ok, 'image/png'))));
+    const urls = blobs.map((b) => URL.createObjectURL(b));
+    for (let i = 0; i < urls.length; i += 9) {
+      const folha = el('div', 'folha');
+      for (const u of urls.slice(i, i + 9)) { const im = el('img'); im.src = u; im.alt = ''; folha.append(im); }
+      caixa.append(folha);
+    }
+    await Promise.all([...caixa.querySelectorAll('img')].map((im) => im.decode().catch(() => {})));
+    window.print();
+    setTimeout(() => { urls.forEach((u) => URL.revokeObjectURL(u)); caixa.textContent = ''; }, 1000);
+  }
+
+  $('sel-imprimir').addEventListener('click', () => imprimir(lista.filter((o) => marcados.has(o.cracha))));
+  $('sel-limpar').addEventListener('click', () => { marcados.clear(); desenhar(); });
+  $('sel-todos').addEventListener('change', () => {
+    const q = $('busca').value;
+    for (const o of lista.filter((o) => passa(o, q))) $('sel-todos').checked ? marcados.add(o.cracha) : marcados.delete(o.cracha);
+    desenhar();
+  });
+
+  // leitor de QR (modo teclado) digita "FUNC-4880" + Enter na busca: vai direto para o nome
+  $('busca').addEventListener('input', desenhar);
+  $('busca').addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Enter') return;
+    const q = $('busca').value.trim();
+    const achados = lista.filter((o) => passa(o, q));
+    const qn = sem(q).replace(/^func-?/, '');
+    const exato = lista.find((o) => sem(o.cracha) === sem(q) || sem(o.cracha) === `func-${qn}`) ||
+                  lista.find((o) => o.numero != null && String(o.numero) === qn) ||
+                  (achados.length === 1 ? achados[0] : null);
+    if (!exato) { if (q) toast(achados.length ? 'Mais de um crachá: escolha na lista.' : 'Crachá não cadastrado.'); return; }
+    foco = exato.cracha; filtro = 'todos';
+    document.querySelectorAll('.filtro').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.f === 'todos')));
+    $('busca').value = exato.cracha; desenhar();
+    const inp = document.querySelector(`tr[data-cracha="${exato.cracha}"] input[type=text]`);
+    if (inp) { inp.focus(); inp.scrollIntoView({ block: 'center' }); }
+  });
+  document.querySelectorAll('.filtro').forEach((b) => b.addEventListener('click', () => {
+    filtro = b.dataset.f;
+    document.querySelectorAll('.filtro').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    desenhar();
+  }));
+  $('entrar').addEventListener('click', () => { senha = $('senha').value.trim(); gravarSS(senha); carregar(); });
+  $('senha').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') $('entrar').click(); });
+  $('sair').addEventListener('click', () => { gravarSS(''); senha = ''; $('senha').value = ''; mostrarSenha(''); });
+
+  if (senha) carregar(); else mostrarSenha('');
+})();
+</script>
+</body>
+</html>
