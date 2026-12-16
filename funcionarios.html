@@ -67,6 +67,10 @@
   .nome input { flex: 1; min-width: 8rem; padding: .5rem .6rem; border: 1.5px solid var(--linha); border-radius: 7px; background: #fff; }
   .nome input:focus { border-color: var(--fita); outline: none; }
   .nome input.coringa::placeholder { color: var(--aviso); }
+  .metas-form { display: grid; gap: .9rem; }
+  .metas-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: .6rem .9rem; }
+  .metas-grade label { display: grid; gap: .2rem; font-size: .88rem; color: var(--sutil); }
+  .metas-grade input { font: inherit; padding: .45rem .6rem; border: 1px solid var(--apagado); border-radius: 7px; background: var(--papel); color: var(--tinta); }
   .btn { padding: .5rem .8rem; border-radius: 7px; border: 1.5px solid var(--fita); background: var(--fita); color: #fff; cursor: pointer; font-weight: 600; white-space: nowrap; }
   .btn:disabled { background: #fff; color: var(--apagado); border-color: var(--linha); cursor: default; }
   .btn.sec { background: #fff; color: var(--fita); }
@@ -274,6 +278,25 @@
         <thead><tr><th>Nome</th><th>E-mail</th><th>Papel</th><th>Situação</th><th></th></tr></thead>
         <tbody id="ac-linhas"></tbody>
       </table>
+    </section>
+
+    <section class="bloco" id="metas">
+      <h2 style="font-size:1.25rem;margin-bottom:.3rem">Metas e jornada</h2>
+      <p class="dica" style="margin:0 0 .8rem">Meta em <b>bags por hora por posto</b>. O painel compara o que cada posto fez com a meta das horas em que alguém
+        estava logado nele, dentro da jornada e fora das pausas. Parada por <b>falta de material</b> não conta contra a meta.
+        Cores: <b>verde</b> acima da faixa, <b>azul</b> dentro, <b>vermelho</b> abaixo.</p>
+      <form id="form-metas" class="metas-form">
+        <div id="mt-etapas" class="metas-grade"></div>
+        <div class="metas-grade">
+          <label>Começo da jornada<input id="mt-ini" type="time" required></label>
+          <label>Fim da jornada<input id="mt-fim" type="time" required></label>
+          <label>Pausas (ex.: 12:00-13:00; 15:00-15:10)<input id="mt-pausas" type="text" maxlength="120" placeholder="12:00-13:00" autocomplete="off"></label>
+          <label>“Dentro da meta” a partir de (%)<input id="mt-baixa" type="number" min="50" max="100" step="1" required></label>
+          <label>“Acima da meta” a partir de (%)<input id="mt-alta" type="number" min="100" max="150" step="1" required></label>
+          <label>Parado depois de (min sem bag)<input id="mt-parado" type="number" min="1" max="60" step="1" required></label>
+        </div>
+        <div><button class="btn" type="submit" id="mt-salvar">Salvar metas e jornada</button> <span id="mt-msg" class="dica"></span></div>
+      </form>
     </section>
   </main>
 </div>
@@ -741,6 +764,49 @@
     b.hidden = false; b.scrollIntoView({ block: 'nearest' });
   }
 
+  // ---------------- metas e jornada
+  let metas = null;
+  async function carregarMetas() {
+    try {
+      const r = await fetch(`${BASE}/config`, { headers: cab(), cache: 'no-store' });
+      if (r.status === 401) { sessaoAcabou(); return; }
+      if (!r.ok) return;
+      metas = await r.json();
+      const g = $('mt-etapas'); g.textContent = '';
+      metas.etapas.forEach((e) => {
+        const l = el('label', null, `${e.nome}: meta por hora por posto`);
+        const i = el('input'); i.type = 'number'; i.min = 1; i.max = 500; i.step = 1; i.required = true; i.value = e.meta_hora; i.dataset.ordem = e.ordem;
+        l.append(i); g.append(l);
+      });
+      $('mt-ini').value = metas.jornada_inicio; $('mt-fim').value = metas.jornada_fim; $('mt-pausas').value = metas.pausas;
+      $('mt-baixa').value = Math.round(metas.faixa_baixa * 100); $('mt-alta').value = Math.round(metas.faixa_alta * 100);
+      $('mt-parado').value = metas.parado_min;
+    } catch {}
+  }
+  const MSG_MT = { 'horario invalido': 'Horário inválido.', 'pausas invalidas': 'Pausas: use o formato 12:00-13:00; 15:00-15:10.',
+                   'faixa invalida': 'Faixa inválida: “dentro” entre 50 e 100%, “acima” entre 100 e 150%.',
+                   'parado invalido': 'Parado: entre 1 e 60 minutos.', 'meta invalida': 'Meta: entre 1 e 500 bags por hora.' };
+  $('form-metas').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const bt = $('mt-salvar'); bt.disabled = true; $('mt-msg').textContent = '';
+    const corpo = {
+      jornada_inicio: $('mt-ini').value, jornada_fim: $('mt-fim').value,
+      pausas: $('mt-pausas').value.replace(/\s+/g, ' ').trim(),
+      faixa_baixa: (Number($('mt-baixa').value) / 100).toFixed(2), faixa_alta: (Number($('mt-alta').value) / 100).toFixed(2),
+      parado_min: String(Number($('mt-parado').value)),
+      etapas: [...$('mt-etapas').querySelectorAll('input')].map((i) => ({ ordem: Number(i.dataset.ordem), meta_hora: String(Number(i.value)) })),
+    };
+    if ($('mt-fim').value <= $('mt-ini').value) { $('mt-msg').textContent = 'O fim da jornada precisa ser depois do começo.'; bt.disabled = false; return; }
+    try {
+      const r = await fetch(`${BASE}/config`, { method: 'POST', headers: cab(true), body: JSON.stringify(corpo) });
+      const d = await r.json().catch(() => ({}));
+      if (r.status === 401) { sessaoAcabou(); return; }
+      if (!r.ok) $('mt-msg').textContent = MSG_MT[d.detail] || `Não salvou: ${d.detail || r.status}`;
+      else { toast('Metas e jornada salvas. O painel usa na próxima atualização.'); carregarMetas(); }
+    } catch { $('mt-msg').textContent = 'Sem conexão: não salvou.'; }
+    bt.disabled = false;
+  });
+
   async function carregarAcessos() {
     try {
       const r = await fetch(`${BASE}/usuarios`, { headers: cab(), cache: 'no-store' });
@@ -817,7 +883,7 @@
 
   if (!sessao) mostrarSenha('Entre no painel com seu e-mail e senha.');
   else if (usuario?.papel !== 'gerente') mostrarSenha('Esta área é só para gerente.');
-  else { $('quem-sou').textContent = usuario.nome; carregar(); carregarAcessos(); }
+  else { $('quem-sou').textContent = usuario.nome; carregar(); carregarAcessos(); carregarMetas(); }
 })();
 </script>
 </body>
