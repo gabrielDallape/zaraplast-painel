@@ -86,6 +86,15 @@
   .toast { position: fixed; left: 50%; bottom: 1.2rem; transform: translateX(-50%); background: var(--tinta); color: #fff;
            padding: .6rem 1rem; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
 
+  .quem-sou { font-size: .87rem; opacity: .9; white-space: nowrap; }
+  .codigo-box { background: var(--aviso-claro); border: 1px solid #ecd3a4; border-radius: 8px; padding: .8rem 1rem; display: grid; gap: .3rem; }
+  .codigo-box b.cod-grande { font: 700 1.8rem/1.1 var(--mono); letter-spacing: .08em; color: var(--tinta); }
+  .acesso-novo { display: grid; grid-template-columns: 1.2fr 1.4fr auto auto; gap: .5rem; align-items: end; }
+  .acesso-novo label { display: grid; gap: .2rem; font-size: .88rem; color: var(--sutil); }
+  .acesso-novo input { padding: .55rem .6rem; border: 1.5px solid var(--linha); border-radius: 7px; font: inherit; }
+  .acoes { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+  @media (max-width: 760px) { .acesso-novo { grid-template-columns: 1fr; } }
+
   /* Importar lista */
   details.imp > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: .6rem; }
   details.imp > summary::-webkit-details-marker { display: none; }
@@ -148,11 +157,9 @@
 <body>
 <div id="tela-senha" class="bloco entrar" hidden>
   <h1>Funcionários e crachás</h1>
-  <p class="sutil" style="margin:0">Área do administrador: cadastrar funcionários, vincular nomes e imprimir crachás.</p>
-  <label for="senha" class="sutil">Senha de administrador</label>
-  <input id="senha" type="password" autocomplete="off">
-  <button id="entrar" class="btn" type="button">Entrar</button>
+  <p class="sutil" style="margin:0">Área do gerente: cadastrar funcionários, imprimir crachás e dar acesso ao painel.</p>
   <div id="erro-senha" class="erro-msg" role="alert"></div>
+  <a class="btn" href="./" style="text-align:center;text-decoration:none">Entrar pelo painel</a>
 </div>
 
 <div id="app" hidden>
@@ -163,6 +170,7 @@
         <h1>Zaraplast<span>Funcionários e crachás</span></h1>
       </div>
       <a class="btn-topo" href="./">Painel da produção</a>
+      <span id="quem-sou" class="quem-sou"></span>
       <button id="sair" class="btn-topo" type="button">Sair</button>
     </div>
   </header>
@@ -250,6 +258,23 @@
         <button id="sel-imprimir" class="btn" type="button">Imprimir crachás</button>
       </span>
     </div>
+
+    <section class="bloco" id="acessos">
+      <h2 style="font-size:1.25rem;margin-bottom:.3rem">Quem entra no painel</h2>
+      <p class="dica" style="margin:0 0 .8rem">Cada pessoa tem o próprio login. <b>Gerente</b> vê tudo e mexe aqui; <b>supervisor</b> só vê o painel e atende chamados.
+        Ao adicionar alguém, aparece um <b>código de primeiro acesso</b>: passe para a pessoa (WhatsApp, papel…). Ela abre o painel, toca em “Primeiro acesso”, digita o código e cria a senha dela.</p>
+      <form id="form-acesso" class="acesso-novo">
+        <label>Nome<input id="ac-nome" type="text" maxlength="60" required autocomplete="off"></label>
+        <label>E-mail<input id="ac-email" type="email" maxlength="120" required autocomplete="off"></label>
+        <label>Papel<select id="ac-papel"><option value="supervisor">Supervisor</option><option value="gerente">Gerente</option></select></label>
+        <button class="btn" type="submit">Adicionar</button>
+      </form>
+      <div id="ac-codigo" class="codigo-box" hidden style="margin-top:.8rem"></div>
+      <table style="margin-top:.8rem">
+        <thead><tr><th>Nome</th><th>E-mail</th><th>Papel</th><th>Situação</th><th></th></tr></thead>
+        <tbody id="ac-linhas"></tbody>
+      </table>
+    </section>
   </main>
 </div>
 <div id="toast" class="toast" role="status" hidden></div>
@@ -259,14 +284,21 @@
 (() => {
   'use strict';
   const BASE = 'https://bdkcvudqavhlxdvmjzgn.supabase.co/functions/v1/api';
-  const CHAVE = 'zaraplast-admin-senha';          // sessionStorage: some ao fechar a aba
+  const CHAVE_SESSAO = 'zaraplast-sessao';        // mesmo login do painel (localStorage)
+  const CHAVE_USUARIO = 'zaraplast-usuario';
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
-  const lerSS = () => { try { return sessionStorage.getItem(CHAVE) || ''; } catch { return ''; } };
-  const gravarSS = (v) => { try { v ? sessionStorage.setItem(CHAVE, v) : sessionStorage.removeItem(CHAVE); } catch {} };
+  const lerLS = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
+  const gravarLS = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} };
   const sem = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-  let senha = lerSS(), lista = [], filtro = 'todos', foco = null;
+  let sessao = lerLS(CHAVE_SESSAO), lista = [], filtro = 'todos', foco = null, usuario = null;
+  try { usuario = JSON.parse(lerLS(CHAVE_USUARIO) || 'null'); } catch { usuario = null; }
+  const cab = (json) => (json ? { 'X-Sessao': sessao, 'Content-Type': 'application/json' } : { 'X-Sessao': sessao });
+  function sessaoAcabou() {
+    gravarLS(CHAVE_SESSAO, ''); gravarLS(CHAVE_USUARIO, ''); sessao = '';
+    mostrarSenha('Sua sessão terminou. Entre de novo pelo painel.');
+  }
   const marcados = new Set();                     // crachás marcados para imprimir
 
   function toast(t) {
@@ -275,13 +307,13 @@
   }
   function mostrarSenha(msg) {
     $('app').hidden = true; $('tela-senha').hidden = false;
-    $('erro-senha').textContent = msg || ''; $('senha').focus();
+    $('erro-senha').textContent = msg || '';
   }
 
   async function carregar() {
     try {
-      const r = await fetch(`${BASE}/operadores`, { headers: { 'X-Admin-Senha': senha }, cache: 'no-store' });
-      if (r.status === 401) { gravarSS(''); senha = ''; mostrarSenha('Senha incorreta.'); return; }
+      const r = await fetch(`${BASE}/operadores`, { headers: cab(), cache: 'no-store' });
+      if (r.status === 401) { sessaoAcabou(); return; }
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       lista = (await r.json()).operadores || [];
       $('tela-senha').hidden = true; $('app').hidden = false;
@@ -372,9 +404,9 @@
     if (ativo !== null) corpo.ativo = ativo;
     try {
       const r = await fetch(`${BASE}/operador`, { method: 'POST', cache: 'no-store',
-        headers: { 'X-Admin-Senha': senha, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+        headers: cab(true), body: JSON.stringify(corpo) });
       const d = await r.json().catch(() => ({}));
-      if (r.status === 401) { gravarSS(''); senha = ''; mostrarSenha('Senha incorreta.'); return; }
+      if (r.status === 401) { sessaoAcabou(); return; }
       if (!r.ok) { toast(d.detail === 'nome obrigatorio' ? 'Este crachá precisa de um nome.' : `Não salvou: ${d.detail || r.status}`); desenhar(); return; }
       Object.assign(o, { nome: d.nome, ativo: d.ativo, coringa: o.numero != null && d.nome === `Funcionário ${o.numero}` });
       foco = o.cracha;
@@ -530,9 +562,9 @@
     $('imp-enviar').disabled = true; $('imp-enviar').textContent = 'Cadastrando…';
     try {
       const r = await fetch(`${BASE}/operadores/importar`, { method: 'POST', cache: 'no-store',
-        headers: { 'X-Admin-Senha': senha, 'Content-Type': 'application/json' }, body: JSON.stringify({ lista: inc }) });
+        headers: cab(true), body: JSON.stringify({ lista: inc }) });
       const d = await r.json().catch(() => ({}));
-      if (r.status === 401) { gravarSS(''); senha = ''; mostrarSenha('Senha incorreta.'); return; }
+      if (r.status === 401) { sessaoAcabou(); return; }
       if (!r.ok) { toast(`Não cadastrou: ${d.detail || r.status}`); resumo(); return; }
       const crachas = [...new Set((d.operadores || []).map((o) => o.cracha))];
       await carregar();
@@ -690,11 +722,102 @@
     document.querySelectorAll('.filtro').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     desenhar();
   }));
-  $('entrar').addEventListener('click', () => { senha = $('senha').value.trim(); gravarSS(senha); carregar(); });
-  $('senha').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') $('entrar').click(); });
-  $('sair').addEventListener('click', () => { gravarSS(''); senha = ''; $('senha').value = ''; mostrarSenha(''); });
+  $('sair').addEventListener('click', async () => {
+    const t = sessao; gravarLS(CHAVE_SESSAO, ''); gravarLS(CHAVE_USUARIO, ''); sessao = '';
+    try { await fetch(`${BASE}/sair`, { method: 'POST', headers: { 'X-Sessao': t } }); } catch {}
+    location.href = './';
+  });
 
-  if (senha) carregar(); else mostrarSenha('');
+  // ---------- acessos ao painel ----------
+  const fmtCodigo = (c) => `${c.slice(0, 4)}-${c.slice(4)}`;
+  const quando = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '');
+  let acessos = [], euId = null;
+
+  function mostrarCodigo(nome, codigo) {
+    const b = $('ac-codigo'); b.textContent = '';
+    b.append(el('span', null, `Código de primeiro acesso de ${nome} (vale 7 dias, só aparece agora):`),
+             el('b', 'cod-grande', fmtCodigo(codigo)),
+             el('span', 'sutil', 'A pessoa abre o painel, toca em “Primeiro acesso / tenho um código”, digita este código e o e-mail dela, e cria a senha.'));
+    b.hidden = false; b.scrollIntoView({ block: 'nearest' });
+  }
+
+  async function carregarAcessos() {
+    try {
+      const r = await fetch(`${BASE}/usuarios`, { headers: cab(), cache: 'no-store' });
+      if (r.status === 401) { sessaoAcabou(); return; }
+      if (!r.ok) return;
+      const d = await r.json(); acessos = d.usuarios || []; euId = d.eu;
+      desenharAcessos();
+    } catch {}
+  }
+
+  function desenharAcessos() {
+    const tb = $('ac-linhas'); tb.textContent = '';
+    for (const u of acessos) {
+      const tr = el('tr'); if (!u.ativo) tr.classList.add('inativo');
+      const sel = el('select'); sel.setAttribute('aria-label', `Papel de ${u.nome}`);
+      sel.append(new Option('Supervisor', 'supervisor'), new Option('Gerente', 'gerente')); sel.value = u.papel;
+      sel.disabled = u.id === euId;
+      sel.addEventListener('change', () => salvarAcesso(u, { papel: sel.value }));
+      const sit = !u.ativo ? ['off', 'Sem acesso'] : u.pendente ? ['livre', 'Esperando 1º acesso'] : ['vinc', 'Ativo'];
+      const tdSit = el('td'); tdSit.append(el('span', `etq ${sit[0]}`, sit[1]));
+      if (u.ultimo_acesso) tdSit.append(el('div', 'extra', `entrou ${quando(u.ultimo_acesso)}`));
+      const tdAc = el('td'); const ac = el('div', 'acoes');
+      if (u.id !== euId) {
+        const bc = el('button', 'link', u.pendente ? 'gerar outro código' : 'esqueceu a senha'); bc.type = 'button';
+        bc.addEventListener('click', () => novoCodigo(u));
+        const bt = el('button', 'link', u.ativo ? 'tirar acesso' : 'devolver acesso'); bt.type = 'button';
+        bt.addEventListener('click', () => salvarAcesso(u, { ativo: !u.ativo }));
+        ac.append(bc, bt);
+      } else ac.append(el('span', 'sutil', 'você'));
+      tdAc.append(ac);
+      tr.append(el('td', null, u.nome), el('td', 'cod', u.email || '(definido no 1º acesso)'), (() => { const t = el('td'); t.append(sel); return t; })(), tdSit, tdAc);
+      tb.append(tr);
+    }
+  }
+
+  const MSG_AC = { 'email ja cadastrado': 'Esse e-mail já tem acesso.', 'email invalido': 'E-mail inválido.',
+                   'nome e email obrigatorios': 'Preencha nome e e-mail.', 'nao pode tirar o proprio acesso': 'Você não pode tirar o seu próprio acesso.' };
+
+  async function salvarAcesso(u, mudanca) {
+    try {
+      const r = await fetch(`${BASE}/usuario`, { method: 'POST', headers: cab(true), body: JSON.stringify({ id: u.id, ...mudanca }) });
+      const d = await r.json().catch(() => ({}));
+      if (r.status === 401) { sessaoAcabou(); return; }
+      if (!r.ok) toast(MSG_AC[d.detail] || `Não salvou: ${d.detail || r.status}`);
+      else toast(mudanca.ativo === false ? `${u.nome} não entra mais no painel` : mudanca.ativo ? `${u.nome} voltou a ter acesso` : 'Salvo');
+    } catch { toast('Sem conexão: não salvou.'); }
+    carregarAcessos();
+  }
+
+  async function novoCodigo(u) {
+    try {
+      const r = await fetch(`${BASE}/usuario/codigo`, { method: 'POST', headers: cab(true), body: JSON.stringify({ id: u.id }) });
+      const d = await r.json().catch(() => ({}));
+      if (r.status === 401) { sessaoAcabou(); return; }
+      if (!r.ok || !d.codigo) { toast('Não gerou o código.'); return; }
+      mostrarCodigo(u.nome, d.codigo);
+    } catch { toast('Sem conexão.'); }
+    carregarAcessos();
+  }
+
+  $('form-acesso').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const nome = $('ac-nome').value.trim(), email = $('ac-email').value.trim(), papel = $('ac-papel').value;
+    try {
+      const r = await fetch(`${BASE}/usuario`, { method: 'POST', headers: cab(true), body: JSON.stringify({ nome, email, papel }) });
+      const d = await r.json().catch(() => ({}));
+      if (r.status === 401) { sessaoAcabou(); return; }
+      if (!r.ok || !d.codigo) { toast(MSG_AC[d.detail] || `Não adicionou: ${d.detail || r.status}`); return; }
+      $('ac-nome').value = ''; $('ac-email').value = '';
+      mostrarCodigo(nome, d.codigo);
+      carregarAcessos();
+    } catch { toast('Sem conexão: não adicionou.'); }
+  });
+
+  if (!sessao) mostrarSenha('Entre no painel com seu e-mail e senha.');
+  else if (usuario?.papel !== 'gerente') mostrarSenha('Esta área é só para gerente.');
+  else { $('quem-sou').textContent = usuario.nome; carregar(); carregarAcessos(); }
 })();
 </script>
 </body>

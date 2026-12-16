@@ -244,6 +244,12 @@
   .entrar input, dialog input { font: inherit; padding: .65rem .8rem; border: 1px solid var(--apagado); border-radius: 8px; background: var(--papel); color: var(--tinta); }
   .entrar button { font: 600 1rem var(--texto); padding: .7rem; border: 0; border-radius: 8px; background: var(--fita); color: #fff; cursor: pointer; }
   .erro-msg { color: var(--alarme); min-height: 1.4em; }
+  .entrar form { display: grid; gap: .55rem; }
+  .entrar label { font-size: .9rem; color: var(--sutil); }
+  .entrar .link-login { background: none; color: var(--fita); padding: 0; font: 500 .92rem var(--texto); text-decoration: underline; justify-self: start; }
+  .entrar .rodape-login { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem; }
+  .entrar .dica-login { font-size: .88rem; color: var(--sutil); margin: 0; }
+  .quem-sou { font-size: .87rem; opacity: .9; white-space: nowrap; }
 
   footer { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: flex-end; align-items: center; padding-bottom: .5rem; }
   .botao-perigo { font: 500 .93rem var(--texto); padding: .5rem .9rem; border-radius: 8px; cursor: pointer;
@@ -317,10 +323,41 @@
 <div id="tela-senha" class="bloco entrar" hidden>
   <h1>Zaraplast</h1>
   <p class="sutil" style="margin:0">Painel da produção de big bags.</p>
-  <label for="senha" class="sutil">Senha do painel</label>
-  <input id="senha" type="password" autocomplete="current-password">
-  <button id="entrar" type="button">Entrar</button>
+
+  <form id="form-login">
+    <label for="login-email">E-mail</label>
+    <input id="login-email" type="email" autocomplete="username" required>
+    <label for="login-senha">Senha</label>
+    <input id="login-senha" type="password" autocomplete="current-password" required>
+    <button id="entrar" type="submit">Entrar</button>
+  </form>
+
+  <form id="form-codigo" hidden>
+    <p class="dica-login">Primeiro acesso ou esqueceu a senha: use o código que o gerente passou e crie sua senha.</p>
+    <label for="cod-codigo">Código de acesso</label>
+    <input id="cod-codigo" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" required>
+    <label for="cod-email">Seu e-mail</label>
+    <input id="cod-email" type="email" autocomplete="username" required>
+    <label for="cod-senha">Crie uma senha (mínimo 8 caracteres)</label>
+    <input id="cod-senha" type="password" autocomplete="new-password" minlength="8" required>
+    <label for="cod-senha2">Repita a senha</label>
+    <input id="cod-senha2" type="password" autocomplete="new-password" minlength="8" required>
+    <button type="submit">Criar senha e entrar</button>
+  </form>
+
+  <form id="form-tv" hidden>
+    <p class="dica-login">Para TVs da fábrica: entra só com a senha do painel, sem nome de pessoa.</p>
+    <label for="senha">Senha do painel (TV)</label>
+    <input id="senha" type="password" autocomplete="off" required>
+    <button type="submit">Entrar</button>
+  </form>
+
   <div id="erro-senha" class="erro-msg" role="alert"></div>
+  <div class="rodape-login">
+    <button id="ir-codigo" class="link-login" type="button">Primeiro acesso / tenho um código</button>
+    <button id="ir-login" class="link-login" type="button" hidden>Voltar para o login</button>
+    <button id="ir-tv" class="link-login" type="button">Entrar como TV</button>
+  </div>
 </div>
 
 <div id="app" hidden>
@@ -344,6 +381,8 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="2.6"/><path d="M8.5 16.5c.8-1.6 2-2.4 3.5-2.4s2.7.8 3.5 2.4"/></svg>
           <span>Funcionários</span>
         </a>
+        <span id="quem-sou" class="quem-sou esconde-tv" hidden></span>
+        <button id="btn-sair" class="btn-topo esconde-tv" type="button" hidden>Sair</button>
       </div>
     </div>
   </header>
@@ -416,7 +455,7 @@
   <form id="form-zerar" method="dialog">
     <h2 id="t-zerar">Zerar demonstração</h2>
     <p class="sutil" style="margin:0">Apaga todas as leituras, bags registrados, turnos e chamados. Postos, crachás e senhas continuam. Não dá para desfazer.</p>
-    <label for="senha-admin" class="sutil">Senha de administrador</label>
+    <label id="rot-senha-admin" for="senha-admin" class="sutil">Senha de administrador</label>
     <input id="senha-admin" type="password" autocomplete="off" required>
     <div id="erro-zerar" class="erro-msg" role="alert"></div>
     <div class="acoes">
@@ -434,6 +473,8 @@
   const CHAVE = 'zaraplast-painel-senha';
   const CHAVE_SOM = 'zaraplast-painel-som';
   const CHAVE_TV = 'zaraplast-painel-tv';
+  const CHAVE_SESSAO = 'zaraplast-sessao';      // login por pessoa (o mesmo da página de funcionários)
+  const CHAVE_USUARIO = 'zaraplast-usuario';
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   const lerLS = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
@@ -479,20 +520,81 @@
   const SVG_SINO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>';
 
   let senha = lerLS(CHAVE), timer = null, ultimaChave = null, recebidoEm = 0;
+  let sessao = lerLS(CHAVE_SESSAO), usuario = null;
+  try { usuario = JSON.parse(lerLS(CHAVE_USUARIO) || 'null'); } catch { usuario = null; }
+  // pessoa logada manda o token; TV manda a senha do painel
+  const cabecalhos = () => (sessao ? { 'X-Sessao': sessao } : { 'X-Painel-Senha': senha });
+  const ehGerente = () => !!sessao && usuario?.papel === 'gerente';
   let chavesAlarme = '', vistos = null;
 
-  function mostrarSenha(msg) {
+  function mostrarSenha(msg, modo = 'login') {
+    clearTimeout(timer);
     $('app').hidden = true;
     $('tela-senha').hidden = false;
+    $('form-login').hidden = modo !== 'login';
+    $('form-codigo').hidden = modo !== 'codigo';
+    $('form-tv').hidden = modo !== 'tv';
+    $('ir-codigo').hidden = modo === 'codigo';
+    $('ir-tv').hidden = modo === 'tv';
+    $('ir-login').hidden = modo === 'login';
     $('erro-senha').textContent = msg || '';
-    $('senha').focus();
+    ({ login: $('login-email'), codigo: $('cod-codigo'), tv: $('senha') })[modo].focus();
+  }
+
+  function esquecerLogin() {
+    sessao = ''; usuario = null; senha = '';
+    gravarLS(CHAVE_SESSAO, ''); gravarLS(CHAVE_USUARIO, ''); gravarLS(CHAVE, '');
+  }
+
+  function aplicarUsuario() {
+    const pessoa = !!sessao && !!usuario;
+    $('quem-sou').hidden = !pessoa;
+    $('quem-sou').textContent = pessoa ? `${usuario.nome} · ${usuario.papel === 'gerente' ? 'gerente' : 'supervisor'}` : '';
+    $('btn-sair').hidden = !pessoa;
+    $('btn-func').hidden = pessoa ? !ehGerente() : true;
+    $('abrir-zerar').hidden = pessoa && !ehGerente();
+  }
+
+  function guardarLogin(d) {
+    sessao = d.token; usuario = { nome: d.nome, email: d.email, papel: d.papel };
+    gravarLS(CHAVE_SESSAO, sessao); gravarLS(CHAVE_USUARIO, JSON.stringify(usuario));
+    senha = ''; gravarLS(CHAVE, '');
+    aplicarUsuario();
+  }
+
+  const MSG_LOGIN = {
+    'email ou senha incorretos': 'E-mail ou senha incorretos.',
+    'bloqueado': 'Muitas tentativas erradas. Espere 15 minutos.',
+    'codigo invalido': 'Código inválido, vencido ou de outro e-mail.',
+    'senha curta': 'A senha precisa ter pelo menos 8 caracteres.',
+    'email invalido': 'E-mail inválido.',
+    'email ja cadastrado': 'Esse e-mail já tem acesso. Use “Voltar para o login”.',
+    'muitas tentativas, espere 10 minutos': 'Muitas tentativas. Espere 10 minutos.',
+  };
+
+  async function postarLogin(rota, corpo, botao) {
+    const txt = botao.textContent; botao.disabled = true; botao.textContent = 'Entrando…';
+    try {
+      const r = await fetch(`${BASE}/${rota}`, { method: 'POST', cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.token) { $('erro-senha').textContent = MSG_LOGIN[d.detail] || 'Não deu para entrar. Tente de novo.'; return; }
+      guardarLogin(d);
+      atualizar();
+    } catch {
+      $('erro-senha').textContent = 'Sem conexão com o servidor. Tente de novo.';
+    } finally { botao.disabled = false; botao.textContent = txt; }
   }
 
   async function atualizar() {
     clearTimeout(timer);
     try {
-      const r = await fetch(API, { headers: { 'X-Painel-Senha': senha }, cache: 'no-store' });
-      if (r.status === 401) { gravarLS(CHAVE, ''); senha = ''; mostrarSenha('Senha incorreta.'); return; }
+      const r = await fetch(API, { headers: cabecalhos(), cache: 'no-store' });
+      if (r.status === 401) {
+        const eraPessoa = !!sessao; esquecerLogin(); aplicarUsuario();
+        mostrarSenha(eraPessoa ? 'Sua sessão terminou. Entre de novo.' : 'Senha incorreta.', eraPessoa ? 'login' : 'tv');
+        return;
+      }
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const d = await r.json();
       recebidoEm = Date.now();
@@ -583,7 +685,7 @@
     bt.textContent = 'Atendendo…';
     try {
       const r = await fetch(`${BASE}/atender`, { method: 'POST',
-        headers: { 'X-Painel-Senha': senha, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: c.id }) });
+        headers: { ...cabecalhos(), 'Content-Type': 'application/json' }, body: JSON.stringify({ id: c.id }) });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const linha = bt.closest('.chamado');
       const prox = linha.nextElementSibling || linha.previousElementSibling;
@@ -913,8 +1015,11 @@
   $('abrir-zerar').addEventListener('click', () => {
     $('erro-zerar').textContent = '';
     $('senha-admin').value = '';
+    // gerente logado não precisa digitar a senha de administrador
+    $('senha-admin').hidden = $('rot-senha-admin').hidden = ehGerente();
+    $('senha-admin').required = !ehGerente();
     dialogo.showModal();
-    $('senha-admin').focus();
+    (ehGerente() ? $('confirmar-zerar') : $('senha-admin')).focus();
   });
   $('cancelar-zerar').addEventListener('click', () => dialogo.close());
   $('form-zerar').addEventListener('submit', async (ev) => {
@@ -923,7 +1028,8 @@
     botao.disabled = true;
     botao.textContent = 'Apagando…';
     try {
-      const r = await fetch(`${BASE}/zerar`, { method: 'POST', headers: { 'X-Admin-Senha': $('senha-admin').value.trim() } });
+      const r = await fetch(`${BASE}/zerar`, { method: 'POST',
+        headers: ehGerente() ? { 'X-Sessao': sessao } : { 'X-Admin-Senha': $('senha-admin').value.trim() } });
       if (r.status === 401) { $('erro-zerar').textContent = 'Senha de administrador incorreta.'; return; }
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const d = await r.json();
@@ -942,9 +1048,28 @@
     }
   });
 
-  $('entrar').addEventListener('click', () => { senha = $('senha').value.trim(); gravarLS(CHAVE, senha); atualizar(); });
-  $('senha').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('entrar').click(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && senha) atualizar(); });
+  $('form-login').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    postarLogin('login', { email: $('login-email').value.trim(), senha: $('login-senha').value }, $('entrar'));
+  });
+  $('form-codigo').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    if ($('cod-senha').value !== $('cod-senha2').value) { $('erro-senha').textContent = 'As duas senhas não são iguais.'; return; }
+    postarLogin('primeiro-acesso', { codigo: $('cod-codigo').value.trim(), email: $('cod-email').value.trim(),
+                                     senha: $('cod-senha').value }, ev.submitter || $('form-codigo').querySelector('button'));
+  });
+  $('form-tv').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    esquecerLogin(); senha = $('senha').value.trim(); gravarLS(CHAVE, senha); aplicarUsuario(); atualizar();
+  });
+  $('ir-codigo').addEventListener('click', () => mostrarSenha('', 'codigo'));
+  $('ir-tv').addEventListener('click', () => mostrarSenha('', 'tv'));
+  $('ir-login').addEventListener('click', () => mostrarSenha('', 'login'));
+  $('btn-sair').addEventListener('click', async () => {
+    const t = sessao; esquecerLogin(); aplicarUsuario(); mostrarSenha('');
+    try { await fetch(`${BASE}/sair`, { method: 'POST', headers: { 'X-Sessao': t } }); } catch {}
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && (sessao || senha)) atualizar(); });
 
   // link: .../#senha=xxxx (não vai para o servidor nem para o histórico de buscas); #tv liga o modo TV
   const m = location.hash.match(/senha=([^&]+)/);
@@ -954,7 +1079,15 @@
   // TV da equipe: sempre escura e sem mexer na preferência do painel normal
   if (EQUIPE_TV) document.documentElement.classList.add('equipe', 'tv');
   else modoTV(tvNoLink || lerLS(CHAVE_TV) === '1', false);
-  if (senha) atualizar(); else mostrarSenha();
+  aplicarUsuario();
+  if (sessao) {
+    // confere o papel atual (o gerente pode ter mudado)
+    fetch(`${BASE}/eu`, { headers: { 'X-Sessao': sessao }, cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d && sessao) { usuario = { nome: d.nome, email: d.email, papel: d.papel }; gravarLS(CHAVE_USUARIO, JSON.stringify(usuario)); aplicarUsuario(); } })
+      .catch(() => {});
+  }
+  if (sessao || senha) atualizar(); else mostrarSenha();
 })();
 </script>
 </body>
